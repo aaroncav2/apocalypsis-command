@@ -1,0 +1,22 @@
+{
+  "name": "apocalypsis-command",
+  "version": "1.0.0",
+  "description": "Apocalypsis Command \u2014 Book of Revelation (Ch. 1\u201322) Grand Strategy & 9x7 Hex Warfare Android App",
+  "private": true,
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "android:patch": "bash scripts/patch-android.sh",
+    "prepare:android": "npx cap add android || true && npx cap sync android && bash scripts/patch-android.sh"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^6.2.0",
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

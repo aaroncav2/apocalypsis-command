@@ -1,0 +1,16 @@
+{
+  "environment": "test",
+  "note": "Using Google official Android Test IDs. Replace appId, bannerId, and interstitialId with production AdMob IDs and set isTesting to false before Google Play production release.",
+  "isTesting": true,
+  "android": {
+    "appId": "ca-app-pub-3940256099942544~3347511713",
+    "bannerId": "ca-app-pub-3940256099942544/6300978111",
+    "interstitialId": "ca-app-pub-3940256099942544/1033173712"
+  },
+  "interstitial": {
+    "cooldownSeconds": 90,
+    "watchInterval": 4,
+    "showAfterBattle": true,
+    "showOnCampaignEnd": true
+  }
+}
