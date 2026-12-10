@@ -3,11 +3,11 @@
   'use strict';
 
   const DEFAULT_CONFIG = {
-    isTesting: true,
+    isTesting: false,
     android: {
-      appId: 'ca-app-pub-3940256099942544~3347511713',
-      bannerId: 'ca-app-pub-3940256099942544/6300978111',
-      interstitialId: 'ca-app-pub-3940256099942544/1033173712'
+      appId: 'ca-app-pub-3803404376404349~1629120205',
+      bannerId: 'ca-app-pub-3803404376404349/7040007796',
+      interstitialId: 'ca-app-pub-3803404376404349/1787681113'
     },
     interstitial: {
       cooldownSeconds: 90,
