@@ -11,7 +11,7 @@ MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head 
 ADMOB_APP_ID=$(node -e "const c=require('./www/admob.config.json'); console.log(c.android.appId);")
 echo "Using AdMob App ID: ${ADMOB_APP_ID}"
 
-# 1. Patch AndroidManifest.xml (permissions + AdMob APPLICATION_ID)
+# 1. Patch AndroidManifest.xml (permissions + Android 11+ TTS_SERVICE query + AdMob APPLICATION_ID)
 python3 - <<PYEOF
 import pathlib, re
 
@@ -28,6 +28,14 @@ for p in perms:
     if p not in txt:
         txt = txt.replace("<application", f'    <uses-permission android:name="{p}" />\n\n    <application', 1)
 
+if "android.intent.action.TTS_SERVICE" not in txt:
+    tts_query = '''    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>\n\n    <application'''
+    txt = txt.replace("<application", tts_query, 1)
+
 meta_tag = f'        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="{admob_id}" />'
 if "com.google.android.gms.ads.APPLICATION_ID" in txt:
     txt = re.sub(
@@ -39,35 +47,103 @@ else:
     txt = txt.replace("</application>", f"{meta_tag}\n    </application>", 1)
 
 manifest_path.write_text(txt, encoding="utf-8")
-print("Patched AndroidManifest.xml")
+print("Patched AndroidManifest.xml (AdMob + TTS_SERVICE query)")
 PYEOF
 
-# 2. Patch MainActivity.java so WebView Audio (WebAudio SFX + Speech) never blocks in APK
+# 2. Patch MainActivity.java for WebView Audio + Native Android TextToSpeech Bridge (window.AndroidTTS)
 if [ -n "${MAIN_ACTIVITY}" ] && [ -f "${MAIN_ACTIVITY}" ]; then
   python3 - <<PYEOF
-import pathlib
+import pathlib, re
 
 p = pathlib.Path("${MAIN_ACTIVITY}")
-txt = p.read_text(encoding="utf-8")
+orig = p.read_text(encoding="utf-8")
+m = re.search(r'^\s*package\s+([^;]+);', orig, re.MULTILINE)
+pkg_name = m.group(1).strip() if m else "com.aaroncav2.apocalypsiscommand"
 
-if "setMediaPlaybackRequiresUserGesture" not in txt:
-    if "import android.os.Bundle;" not in txt:
-        txt = txt.replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;")
-    override_block = '''
+java_src = f'''package {pkg_name};
+
+import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import com.getcapacitor.BridgeActivity;
+import java.util.Locale;
+
+public class MainActivity extends BridgeActivity {{
+    private TextToSpeech tts;
+    private volatile boolean ttsReady = false;
+    private volatile String pendingText = null;
+
     @Override
-    public void onCreate(Bundle savedInstanceState) {
+    public void onCreate(Bundle savedInstanceState) {{
         super.onCreate(savedInstanceState);
-        if (this.bridge != null && this.bridge.getWebView() != null) {
-            this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
-        }
-    }
+
+        tts = new TextToSpeech(this, status -> {{
+            if (status == TextToSpeech.SUCCESS) {{
+                int res = tts.setLanguage(Locale.US);
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {{
+                    tts.setLanguage(Locale.getDefault());
+                }}
+                tts.setSpeechRate(0.95f);
+                tts.setPitch(1.0f);
+                ttsReady = true;
+                String queued = pendingText;
+                pendingText = null;
+                if (queued != null && !queued.isEmpty()) {{
+                    tts.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "demo_" + System.currentTimeMillis());
+                }}
+            }}
+        }});
+
+        if (this.bridge != null && this.bridge.getWebView() != null) {{
+            WebView wv = this.bridge.getWebView();
+            wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
+            wv.addJavascriptInterface(new NativeTTSBridge(), "AndroidTTS");
+        }}
+    }}
+
+    @Override
+    public void onDestroy() {{
+        if (tts != null) {{
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }}
+        super.onDestroy();
+    }}
+
+    private class NativeTTSBridge {{
+        @JavascriptInterface
+        public void speak(String text) {{
+            if (text == null || text.trim().isEmpty()) return;
+            runOnUiThread(() -> {{
+                if (tts != null && ttsReady) {{
+                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "demo_" + System.currentTimeMillis());
+                }} else {{
+                    pendingText = text;
+                }}
+            }});
+        }}
+
+        @JavascriptInterface
+        public void stop() {{
+            pendingText = null;
+            runOnUiThread(() -> {{
+                if (tts != null) {{
+                    tts.stop();
+                }}
+            }});
+        }}
+
+        @JavascriptInterface
+        public boolean isSpeaking() {{
+            return tts != null && ttsReady && tts.isSpeaking();
+        }}
+    }}
+}}
 '''
-    idx = txt.rfind("}")
-    txt = txt[:idx] + override_block + "\n}\n"
-    p.write_text(txt, encoding="utf-8")
-    print("Patched MainActivity.java for WebView audio playback")
-else:
-    print("MainActivity.java already patched for WebView audio")
+p.write_text(java_src, encoding="utf-8")
+print(f"Patched {p} with WebView audio + Native AndroidTTS bridge")
 PYEOF
 fi
 
