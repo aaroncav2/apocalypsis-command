@@ -164,16 +164,29 @@ cat > "${RES_DIR}/values/ic_launcher_background.xml" <<'XMLEOF'
 XMLEOF
 echo "Copied Android launcher icons and background color"
 
-# 4. Ensure versionCode and versionName are set in build.gradle
+# 4. Set minSdkVersion=24 (required by Google Play) and versionCode/versionName
+VARS_GRADLE="android/variables.gradle"
+if [ -f "${VARS_GRADLE}" ]; then
+  python3 - <<PYEOF
+import pathlib, re
+p = pathlib.Path("${VARS_GRADLE}")
+txt = p.read_text(encoding="utf-8")
+txt = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 24', txt)
+p.write_text(txt, encoding="utf-8")
+print("Updated minSdkVersion = 24 in android/variables.gradle")
+PYEOF
+fi
+
 if [ -f "${BUILD_GRADLE}" ]; then
   python3 - <<PYEOF
 import pathlib, re
 p = pathlib.Path("${BUILD_GRADLE}")
 txt = p.read_text(encoding="utf-8")
-txt = re.sub(r'versionCode\s+\d+', 'versionCode 1', txt, count=1)
+txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 24', txt)
+txt = re.sub(r'versionCode\s+\d+', 'versionCode 2', txt, count=1)
 txt = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.0"', txt, count=1)
 p.write_text(txt, encoding="utf-8")
-print("Verified versionCode=1, versionName=1.0.0 in build.gradle")
+print("Verified minSdkVersion=24, versionCode=2, versionName=1.0.0 in build.gradle")
 PYEOF
 fi
 
