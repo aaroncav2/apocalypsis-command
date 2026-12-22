@@ -166,7 +166,7 @@ cat > "${RES_DIR}/values/ic_launcher_background.xml" <<'XMLEOF'
 XMLEOF
 echo "Copied Android launcher icons and background color"
 
-# 4. Set minSdkVersion=24, compileSdkVersion=36, targetSdkVersion=36, and versionCode=3
+# 4. Set minSdkVersion=24, compileSdkVersion=36, targetSdkVersion=36, and versionCode=4
 if [ -f "${VARS_GRADLE}" ]; then
   python3 - <<PYEOF
 import pathlib, re
@@ -188,10 +188,10 @@ txt = p.read_text(encoding="utf-8")
 txt = re.sub(r'minSdkVersion\s+\d+', 'minSdkVersion 24', txt)
 txt = re.sub(r'compileSdkVersion\s+\d+', 'compileSdkVersion 36', txt)
 txt = re.sub(r'targetSdkVersion\s+\d+', 'targetSdkVersion 36', txt)
-txt = re.sub(r'versionCode\s+\d+', 'versionCode 3', txt, count=1)
-txt = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.0"', txt, count=1)
+txt = re.sub(r'versionCode\s+\d+', 'versionCode 4', txt, count=1)
+txt = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.0.1"', txt, count=1)
 p.write_text(txt, encoding="utf-8")
-print("Verified build.gradle (minSdk=24, compileSdk=36, targetSdk=36, versionCode=3)")
+print("Verified build.gradle (minSdk=24, compileSdk=36, targetSdk=36, versionCode=4)")
 PYEOF
 fi
 
